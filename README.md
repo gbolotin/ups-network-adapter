@@ -405,7 +405,7 @@ The website provides a dedicated **Kiosk** dashboard (`/kiosk`):
   - **Switch Language**: Instantly switch between English and Russian (`EN` / `RU`).
   - **Restart & Shutdown**: Touch-friendly dialogs with confirmation modals to reboot or safely halt the Pi.
 - **PeaNUT Toolbar Navigation**: A `System Info` navigation button is automatically added into PeaNUT's top toolbar on the kiosk display via the browser extension (`display/readability`), allowing seamless two-way switching between PeaNUT and system status.
-- On the Home Console installation, kiosk boot opens HA's `/home-console/ups?kiosk`; PeaNUT (`http://127.0.0.1:8080/device/ups`) remains its automatic local UPS fallback. See [physical display operation](docs/display-kiosk.md) and the [Home Console implementation record](docs/Home_Console_RaspberryPi_Plan/IMPLEMENTATION_STATUS.md).
+- On the Home Console installation, the kiosk shows local PeaNUT (`http://127.0.0.1:8080/device/ups`); HA's `/home-console/ups?kiosk` is its automatic fallback. `PRIMARY` in `display/kiosk_supervisor.py` swaps them. See [physical display operation](docs/display-kiosk.md) and the [Home Console implementation record](docs/Home_Console_RaspberryPi_Plan/IMPLEMENTATION_STATUS.md).
 
 ### Configure SNMP
 

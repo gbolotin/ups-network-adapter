@@ -1,8 +1,9 @@
 # Physical UPS dashboard
 
 The Pi at `192.168.50.200` uses a SpotPear 5inch DSI LCD (C), 1024×600.
-Chromium runs Home Assistant's `/home-console/ups?kiosk` full-screen inside Cage,
-with local PeaNUT as its automatic fallback. The dedicated
+Chromium runs the local PeaNUT dashboard full-screen inside Cage, with Home
+Assistant's `/home-console/ups?kiosk` as its automatic fallback (since January 1,
+2027; before that, Home Console was the normal view). The dedicated
 `upsdisplay` account has no sudo access. Its private browser profile is at
 `/var/lib/ups-kiosk/chromium`.
 
@@ -55,25 +56,39 @@ The panel parameter is `7_0_inchC`, as specified by the manufacturer for this
 5-inch model. The configuration backup is
 `/boot/firmware/config.txt.before-spotpear-20261016-055054`.
 
+## Normal view
+
+`PRIMARY` in `display/kiosk_supervisor.py` selects the normal view:
+
+- `"local"` (current): PeaNUT. After three failed checks in a row (one about every
+  five seconds), the kiosk shows Home Console, or the offline page when HA is
+  unavailable too. It returns to PeaNUT at the first successful check. During boot,
+  Home Console can appear until PeaNUT is ready. PeaNUT's **System Info** page stays open.
+- `"ha"`: Home Console, with PeaNUT as its fallback. The recovery measurements and the
+  `home_console/check_pi_*.py` acceptance tools below describe this mode.
+
+To change the view, install the edited file and run `sudo systemctl restart ups-kiosk.service`.
+
 ## Startup and login
 
 `ups-kiosk.service` starts at boot and takes tty1. Its Python supervisor opens a
-visible offline page immediately, then selects authenticated HA or local PeaNUT.
+visible offline page immediately, then selects local PeaNUT or authenticated HA.
 It checks the actual HA connection and rendered view, not only HTTP 200. A bounded
 Chromium active-page probe permits HA's deferred rendering before switching tabs.
 It keeps healthy views and text entry intact. Browser failures use capped retries;
 owned browser processes are stopped and reaped on service shutdown.
 
-The HA target is `http://192.168.50.117/home-console/ups?kiosk`. Local fallback is
+The HA target is `http://192.168.50.117/home-console/ups?kiosk`. Local PeaNUT is
 `http://127.0.0.1:8080/device/ups`. If both displays fail, the local offline page
-states that no live UPS reading is available. Docker is not a main kiosk dependency.
+states that no live UPS reading is available. PeaNUT runs in Docker; without it the
+kiosk still starts and shows Home Console.
 NUT services are independent of the browser, display policy, HA, and PeaNUT.
 
 Chromium retains its sandbox, existing private profile, hidden cursor, and
 `--overscroll-history-navigation=0`. HA uses the non-admin, local-only `pi-kiosk`
 account through normal sign-in. Its authentication survived kiosk restart testing.
 No HA password or token is placed in launcher arguments. PeaNUT's existing
-five-second refresh and scoped login recovery remain available during fallback.
+five-second refresh and scoped login recovery remain available.
 
 `ups-kiosk-screen.service` uses the verified Goodix event device and DSI backlight.
 During 07:00–23:00 it keeps the backlight on. During 23:00–07:00 it turns the

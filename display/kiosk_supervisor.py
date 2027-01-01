@@ -13,11 +13,14 @@ from urllib.request import ProxyHandler, build_opener
 from urllib.parse import urlsplit
 
 from kiosk_cdp import BrowserError, Cdp, debugger_json
-from kiosk_policy import RecoveryPolicy, RestartPolicy
+from kiosk_policy import LocalPrimaryPolicy, RecoveryPolicy, RestartPolicy
 
 HA = "http://192.168.50.117/home-console/ups?kiosk"
 LOCAL = "http://127.0.0.1:8080/device/ups"
 OFFLINE = "file:///usr/local/share/ups-kiosk/offline.html"
+SYSTEM_INFO = "http://127.0.0.1/kiosk"  # Opened by the System Info button in PeaNUT's toolbar.
+# What the display normally shows: "local" (PeaNUT) or "ha" (Home Console). The other one is the fallback.
+PRIMARY = "local"
 PROFILE = "/var/lib/ups-kiosk/chromium"
 stopping = False
 
@@ -208,11 +211,14 @@ class Browser:
             self.fallback_id = self.browser_call("Target.createTarget", {"url": url, "background": True})["targetId"]
         else:
             page = self.page(self.fallback_id)
-            if page and not page.get("url", "").startswith(url.split("/device/")[0] if destination == "local" else url):
+            allowed = (url.split("/device/")[0], SYSTEM_INFO) if destination == "local" else url
+            if page and not page.get("url", "").startswith(allowed):
                 self.page_call(self.fallback_id, "Page.navigate", {"url": url})
         if self.front_id != self.fallback_id:
             self.browser_call("Target.activateTarget", {"targetId": self.fallback_id})
             self.front_id = self.fallback_id
+        if destination == PRIMARY:
+            return True  # The normal view needs no fallback banner.
         if destination == 'offline':
             message = 'Home Assistant sign-in required · Local UPS unavailable' if login_required else 'Home Assistant and local UPS display unavailable'
         else:
@@ -245,6 +251,7 @@ def main():
     last_status = None
     browser_errors = 0
     started_at = 0
+    local_primary = LocalPrimaryPolicy()
     try:
         while not stopping:
             now = time.monotonic()
@@ -267,14 +274,16 @@ def main():
                 ha_state = browser.ha_state(now, reachable(HA))
                 local_ready = reachable("http://127.0.0.1:8080/api/ping")
                 destination = recovery.update(now, ha_state, local_ready)
+                if PRIMARY == "local":
+                    destination = local_primary.update(destination, local_ready)
                 if not (browser.front_id == browser.ha_id and now < browser.login_grace_until and ha_state != "ready"):
                     if browser.show(destination, ha_state == "login") is False:
                         # Returning from another view needs a fresh ready UPS page first.
                         recovery.front = destination = "local" if local_ready else "offline"
                         recovery.ready_samples = 0
-                status = (destination, ha_state == "login")
+                status = (destination, ha_state == "login" and destination != PRIMARY)
                 if status != last_status:
-                    logger.info("Kiosk: " + destination + ("; sign-in required" if ha_state == "login" else ""))
+                    logger.info("Kiosk: " + destination + ("; sign-in required" if status[1] else ""))
                     last_status = status
                 browser_errors = 0
             except (OSError, BrowserError, ValueError, KeyError):
