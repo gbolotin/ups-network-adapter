@@ -16,7 +16,7 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kiosk_supervisor import Browser, BrowserSettings, reachable
+from kiosk_supervisor import Browser, BrowserSettings, PRIMARY, reachable
 from kiosk_policy import RecoveryPolicy
 
 
@@ -130,7 +130,10 @@ class BrowserRecoveryIntegration(unittest.TestCase):
                 self.assertEqual(policy.update(25, "disconnected", True), "ha")
                 self.assertEqual(policy.update(45, "disconnected", True), "local")
                 browser.show("local")
-                wait_for(lambda: browser.page(browser.fallback_id)["url"] == settings.local_url, "local fallback")
+                wait_for(lambda: browser.page(browser.fallback_id)["url"] == settings.local_url, "local display")
+                browser.show("local")
+                banner = browser.evaluate(browser.fallback_id, "Boolean(document.getElementById('home-console-status'))")
+                self.assertEqual(banner, PRIMARY != "local", "Only a fallback view has a banner")
                 state["local"] = "offline"
                 self.assertFalse(reachable(local + "/api/ping"))
                 self.assertEqual(policy.update(50, "disconnected", False), "offline")

@@ -1,5 +1,5 @@
 import unittest
-from display.kiosk_policy import RecoveryPolicy, RestartPolicy, ScreenPolicy
+from display.kiosk_policy import LocalPrimaryPolicy, RecoveryPolicy, RestartPolicy, ScreenPolicy
 
 
 class RecoveryTests(unittest.TestCase):
@@ -34,6 +34,23 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual([policy.failed(1) - 1 for _ in range(6)], [5, 15, 30, 60, 60, 60])
         policy.started_at = 20
         self.assertEqual(policy.failed(320), 325)
+
+
+class LocalPrimaryTests(unittest.TestCase):
+    def test_local_display_wins_over_a_ready_home_assistant(self):
+        self.assertEqual(LocalPrimaryPolicy().update("ha", True), "local")
+
+    def test_fallback_is_used_at_startup_until_local_is_ready(self):
+        policy = LocalPrimaryPolicy()
+        self.assertEqual(policy.update("offline", False), "offline")
+        self.assertEqual(policy.update("ha", False), "ha")
+        self.assertEqual(policy.update("ha", True), "local")
+
+    def test_short_outage_is_tolerated_and_a_longer_one_uses_the_fallback(self):
+        policy = LocalPrimaryPolicy()
+        policy.update("ha", True)
+        self.assertEqual([policy.update("ha", False) for _ in range(4)], ["local", "local", "ha", "ha"])
+        self.assertEqual(policy.update("ha", True), "local")
 
 
 class ScreenTests(unittest.TestCase):

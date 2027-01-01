@@ -26,6 +26,16 @@ class RecoveryPolicy:
 
 
 @dataclass
+class LocalPrimaryPolicy:
+    """Prefer the local display; use the fallback after three failed checks in a row."""
+    misses: int = 3
+
+    def update(self, fallback: str, local_ready: bool) -> str:
+        self.misses = 0 if local_ready else self.misses + 1
+        return "local" if self.misses < 3 else fallback
+
+
+@dataclass
 class RestartPolicy:
     failures: int = 0
     started_at: float = 0
